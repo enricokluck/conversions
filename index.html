@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Hexadezimalzahlen in Binärzahlen umwandeln. Interaktive Übung für die Elektriker-Unterstufe.">
+<title>Hex zu Binär · 4-Bit-Trainer</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101a22;color:#eef6fa;--muted:#b3c5ce;--line:#3a525f;--accent:#7cf1c4}
+body{margin:0;background:radial-gradient(ellipse at 75% 0%,#1d3e42,transparent 58%),#101a22;min-height:100vh}
+main{width:min(100% - 24px,720px);margin:auto;padding:clamp(28px,6vw,65px) 0}
+header p,.intro,.guide{color:var(--muted);line-height:1.55}
+header p{font-size:.875rem;letter-spacing:.08em;font-weight:700;color:var(--accent)}
+h1{font-size:clamp(2.15rem,8vw,4.1rem);letter-spacing:-.06em;line-height:1;margin:.25em 0}
+h2{font-size:1.25rem;margin:0 0 .45rem}
+.intro{margin:0 0 1.5rem}
+section{background:#192832;border:1px solid var(--line);border-radius:20px;padding:clamp(12px,4vw,30px)}
+fieldset{padding:0;border:0;margin:0 0 1.5rem}
+legend{font-weight:650;margin-bottom:.6rem}
+.choices{display:flex;gap:6px;flex-wrap:wrap}
+.choices label{cursor:pointer;position:relative}
+.choices input{position:absolute;opacity:0}
+.choices span,button{display:inline-grid;place-items:center;min-height:46px;padding:.65rem .85rem;border:1px solid var(--line);border-radius:9px;font:inherit;font-weight:650}
+.choices input:checked+span{background:#294b49;border-color:var(--accent);color:var(--accent)}
+:focus-visible,.choices input:focus-visible+span{outline:3px solid #ffc872;outline-offset:3px}
+#blocks{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:clamp(5px,2vw,14px);margin:1rem 0}
+.block{min-width:0;text-align:center}
+.digit,input.bits,#result strong{font-family:ui-monospace,Consolas,monospace}
+.digit{display:block;color:var(--accent);font-weight:800;font-size:clamp(1.7rem,6vw,2.8rem);padding:.35rem 0;background:#11202a;border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
+input.bits{width:100%;min-height:52px;padding:0 2px;text-align:center;font-size:clamp(1rem,4vw,1.35rem);border:1px solid #6b828f;background:#101b24;color:#fff;border-radius:8px}
+input.bits[aria-invalid="true"]{border:2px solid #ffb078}
+input.bits[data-correct="true"]{border:2px solid var(--accent)}
+.mark{display:block;font-size:.875rem;margin-top:.4rem;overflow-wrap:anywhere}
+.block:has([aria-invalid="true"]) .mark{color:#ffb078}
+.block:has([data-correct="true"]) .mark{color:var(--accent)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+button{cursor:pointer;color:inherit;background:#253846}
+button[type="submit"]{background:var(--accent);color:#102a25;border-color:var(--accent)}
+@media(max-width:430px){.actions button{flex:1 1 100%}}
+#feedback:empty{display:none}
+#feedback,.guide{margin:1rem 0 0;line-height:1.55}
+#result strong{display:block;color:var(--accent);font-size:clamp(1rem,4vw,1.45rem);margin-top:.25rem;overflow-wrap:anywhere}
+details{margin-top:1.2rem;border-top:1px solid var(--line);padding-top:1rem}
+summary{cursor:pointer;font-weight:650}
+</style>
+<main>
+<header><p>NETZWERKTECHNIK · ELEKTRIKER-UNTERSTUFE</p><h1>Hex zu Binär</h1></header>
+<p class="intro">Übersetze jede Hexadezimalziffer einzeln in einen Block aus vier Bits.</p>
+<section aria-labelledby="task">
+<fieldset><legend>Anzahl der Hexadezimalziffern</legend><div class="choices">
+<label><input type="radio" name="length" value="2" checked><span>2 Ziffern</span></label>
+<label><input type="radio" name="length" value="3"><span>3 Ziffern</span></label>
+<label><input type="radio" name="length" value="4"><span>4 Ziffern</span></label>
+</div></fieldset>
+<h2 id="task">Wandle diese Hexadezimalzahl um</h2>
+<p class="intro" id="instruction">Gib von links nach rechts je vier Nullen oder Einsen ein. Führende Nullen zählen mit.</p>
+<form id="exercise" novalidate>
+<div id="blocks"></div>
+<div class="actions"><button type="submit">Lösung prüfen</button><button type="button" id="next">Neue Aufgabe</button></div>
+<div id="feedback" role="status" aria-atomic="true"></div>
+</form>
+<details><summary>Umrechnungshilfe</summary><p class="guide">Die vier Bitstellen haben von links nach rechts die Werte <strong>8, 4, 2 und 1</strong>. Eine 1 bedeutet, dass du den Stellenwert mitzählst. Die Hexadezimalziffern A bis F stehen für die Dezimalwerte 10 bis 15.</p></details>
+</section>
+</main>
+<script>
+const hexDigits = '0123456789ABCDEF';
+const form = document.querySelector('#exercise');
+const blocks = document.querySelector('#blocks');
+const feedback = document.querySelector('#feedback');
+let digits = [];
+let fields = [];
+
+function newTask(focus = false) {
+  const count = Number(document.querySelector('[name="length"]:checked').value);
+  const previous = digits.join('');
+  do {
+    digits = Array.from({ length: count }, (_, index) => {
+      const firstAllowed = index === 0 ? 1 : 0;
+      return hexDigits[firstAllowed + Math.floor(Math.random() * (16 - firstAllowed))];
+    });
+  } while (digits.join('') === previous);
+
+  blocks.style.setProperty('--count', count);
+  blocks.replaceChildren();
+  feedback.replaceChildren();
+  fields = digits.map((digit, index) => {
+    const block = document.createElement('div');
+    block.className = 'block';
+    const label = document.createElement('label');
+    label.className = 'digit';
+    label.htmlFor = 'bit-' + index;
+    label.textContent = digit;
+    const input = document.createElement('input');
+    input.className = 'bits';
+    input.id = label.htmlFor;
+    input.inputMode = 'numeric';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.maxLength = 4;
+    input.setAttribute('aria-label', 'Block ' + (index + 1) + ', Hexadezimalziffer ' + digit);
+    const mark = document.createElement('span');
+    mark.className = 'mark';
+    mark.id = 'status-' + index;
+    input.setAttribute('aria-describedby', 'instruction ' + mark.id);
+    input.addEventListener('input', () => {
+      const clean = input.value.replace(/[^01]/g, '');
+      if (clean !== input.value) {
+        const caret = input.value.slice(0, input.selectionStart).replace(/[^01]/g, '').length;
+        input.value = clean;
+        input.setSelectionRange(caret, caret);
+      }
+      input.removeAttribute('aria-invalid');
+      delete input.dataset.correct;
+      mark.textContent = '';
+      feedback.replaceChildren();
+    });
+    input.addEventListener('beforeinput', event => {
+      if (event.inputType === 'insertText' && event.data && /[^01]/.test(event.data) && event.cancelable) {
+        event.preventDefault();
+        feedback.textContent = 'Verwende nur 0 und 1.';
+      }
+    });
+    block.append(label, input, mark);
+    blocks.append(block);
+    return { input, mark };
+  });
+  if (focus) fields[0].input.focus();
+}
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  let firstError;
+  let incomplete = false;
+  let mismatch = false;
+
+  fields.forEach(({ input, mark }, index) => {
+    const expected = hexDigits.indexOf(digits[index]).toString(2).padStart(4, '0');
+    const complete = /^[01]{4}$/.test(input.value);
+    const correct = complete && input.value === expected;
+    input.dataset.correct = String(correct);
+    input.setAttribute('aria-invalid', String(!correct));
+    mark.textContent = correct ? 'Richtig' : complete ? 'Noch falsch' : '4 Bits nötig';
+    if (!correct) {
+      firstError ??= input;
+      incomplete ||= !complete;
+      mismatch ||= complete;
+    }
+  });
+
+  if (firstError) {
+    const hints = [];
+    if (incomplete) hints.push('Ergänze die markierten Blöcke auf genau vier Bits. Denke an führende Nullen.');
+    if (mismatch) hints.push('Addiere bei einem falschen Block die Stellenwerte der gesetzten Einsen (8, 4, 2, 1). Passt die Summe zur Hexadezimalziffer?');
+    firstError.focus();
+    feedback.textContent = hints.join(' ');
+    return;
+  }
+
+  const result = document.createElement('div');
+  result.id = 'result';
+  const number = document.createElement('strong');
+  number.textContent = fields.map(({ input }) => input.value).join('') + '₂';
+  result.append('Alle Blöcke sind richtig. Zusammengesetzte Binärzahl', number);
+  feedback.replaceChildren(result);
+});
+
+document.querySelector('#next').addEventListener('click', () => newTask(true));
+document.querySelectorAll('[name="length"]').forEach(option => {
+  option.addEventListener('change', () => newTask());
+});
+newTask();
+</script>
+</html>
